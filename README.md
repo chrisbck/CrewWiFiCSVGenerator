@@ -1,21 +1,21 @@
 # IG4 Crew Wi-Fi Manager
 
-A small offline web page for managing crew Wi-Fi on an ANTLABS IG4 gateway. It has two tabs:
+A small offline web page for managing crew Wi-Fi on an AntLabs IG4 gateway. It has two tabs:
 
-- **Account Generator** turns a pasted list of names and positions into IG4 accounts: usernames, passwords, an import CSV and printable credential slips.
+- **Account Generator** turns a pasted crew list into a CSV ready to bulk-import user accounts into IG4, and prints credential slips to hand out.
 - **Usage Analyser** reads an IG4 session log CSV and shows data usage by account, login and device.
 
-The **IG4 Login** button, available from both tabs, opens the gateway's admin page. The app never changes anything on the gateway itself.
+The **IG4 Login** button, available from both tabs, opens the IG4 admin page (`https://10.105.2.93/admin/index-login.ant`). The app never changes anything on the gateway itself.
 
 ## Running it
 
-Open `index.html` in a browser. There is nothing to install or build, and no internet connection is needed.
+Open `index.html` in a browser. There is no build step, server or dependency, and no internet connection is needed.
 
 Keep the whole folder together when copying it, as `index.html` needs the `css` and `js` folders. It has been tested in Microsoft Edge.
 
 ## Privacy
 
-- Session logs are read in the browser. They are not uploaded or saved.
+- Crew lists and session logs are processed in the browser. They are not uploaded or saved.
 - Logs, groupings and account settings are forgotten when the page is closed or refreshed.
 - `.gitignore` excludes `example logs/` and the files the app downloads (`crew_accounts_*.csv` and `usage_*.csv`) under their original names. Do not commit logs or credentials under other names.
 
@@ -32,9 +32,57 @@ Keep the whole folder together when copying it, as `index.html` needs the `css` 
 | `js/usage-ui.js` | Usage Analyser page |
 | `js/app.js` | Tab switching |
 | `tests/` | Automated tests |
-| `CrewWiFICSVGenerator.html` | Older single-page version, kept for reference. It uses full stops in usernames, which some phones handle badly, so use `index.html` instead |
 
 The scripts are plain files, not ES modules, because browsers block modules on pages opened directly from disk.
+
+---
+
+# Account Generator
+
+## Usage
+
+1. Paste the crew list into the text box, one person per line: **name**, then **position**.
+   Separate the two with a **tab** (copying two columns from Excel does this) or **at least two spaces**.
+   ```
+   Bob Dylan	Welder
+   Kylie Ann Minogue	Roustabout
+   ```
+2. Choose the **Plan** (defaults to `Regular Crew 28 Days`).
+3. Click **Generate Table** to preview names, positions and usernames.
+4. Click **Download CSV** and import the file into IG4.
+5. Click **Print Credentials** to print cut-out slips (username, password, position).
+
+Download and Print are disabled until the table is generated, and again whenever the crew list is edited, so the CSV and printed slips always match.
+
+Lines with no position (e.g. name and position separated by a single space) are **skipped** and listed in a yellow warning above the table. Fix them and regenerate.
+
+## Generated values
+
+| Field | Value |
+|---|---|
+| User ID | Initials + surname joined with underscores: `Kylie Ann Minogue` → `K_A_Minogue` |
+| Password | 7 random characters from a set that excludes look-alikes (`l I 1 O o 0`) |
+| Plan | Chosen from the dropdown: `Regular Crew 28 Days` (default) or `VTG starlink time based 30 GB plan` |
+| Zones | `2` |
+| Description | The crew member's position |
+| Valid From / Date | Time of download, `DD/MM/YYYY hh:mmAM` |
+| Creator | `admin` |
+
+The plan options and the IG4 address are hard-coded in `index.html`, and the zone in `js/account-generator.js`. Edit them there if they change.
+
+## Duplicate usernames: intended behaviour
+
+- **Within one batch:** if two people produce the same username, the second gets a number appended (`B_Dylan1`) and its row is highlighted pink.
+- **Against existing IG4 accounts:** the tool deliberately does **not** check or avoid these. When a returning crew member's username already exists, the IG4 import throws an error; that error is the cue to delete the old account and re-import. This is by design, as the available IG4 permissions don't allow a better workflow, so don't add suffixes or other uniqueness tricks that would suppress the error.
+
+## Limitations
+
+- Usernames keep only ASCII letters, digits and dots: accents, apostrophes and hyphens are stripped (`O'Brien` → `Obrien`, `José` → `Jos`).
+- The CSV filename date uses UTC, so very early local-time downloads may be named with the previous day's date.
+
+---
+
+# Usage Analyser
 
 ## Shared accounts
 
@@ -69,7 +117,7 @@ IG4 records each login of a shared account under its own User ID, such as `Chris
 - Average daily usage runs from activation to the latest login in the file, or to expiry if sooner, and covers at least one day.
 - Projected usage at expiry assumes the average continues. It is an estimate.
 
-## Current limitations
+## Limitations
 
 - Login Duration is assumed to be in seconds. The logs checked so far support this, but ANTLABS has not confirmed it.
 - Days remaining, and a period ending at the current time, use this computer's clock. They will be wrong if it differs from IG4 time.
@@ -77,9 +125,10 @@ IG4 records each login of a shared account under its own User ID, such as `Chris
 - MAC addresses are not a reliable count of devices, as phones and laptops can use randomised addresses.
 - Groupings and account settings have to be entered again each time the page is opened. Settings entered for a single login are not carried over when it is grouped.
 - One log file can be loaded at a time.
-- The IG4 plan name and the IG4 admin address are fixed in the code.
 
-## Tests
+---
+
+# Tests
 
 With [Node.js](https://nodejs.org) installed, run this in the project folder:
 

@@ -23,11 +23,21 @@
 Bob Dylan	Welder
 Kylie Minogue	Roustabout"></textarea>
 
+    <p>
+      <label for="planSelect">Plan:</label>
+      <select id="planSelect">
+        <option selected>Regular Crew 28 Days</option>
+        <option>VTG starlink time based 30 GB plan</option>
+      </select>
+    </p>
+
     <div>
       <button onclick="processInput()">Generate Table</button>
       <button id="downloadBtn" onclick="downloadCSV()" disabled>Download CSV</button>
       <button id="printBtn" onclick="printCredentials()" disabled>Print Credentials</button>
     </div>
+
+    <div id="skippedWarning"></div>
 
     <table id="previewTable" style="display: none">
     <thead>

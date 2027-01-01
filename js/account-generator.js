@@ -35,11 +35,16 @@ function processInput() {
   const tbody = document.querySelector("#previewTable tbody");
   tbody.innerHTML = "";
   const seenUsernames = new Set();
-  rows.forEach(row => {
+  const skipped = [];
+  rows.forEach((row, i) => {
+    if (!row.trim()) return; // blank lines are fine to ignore
     const parts = row.trim().split(/\s{2,}|\t+/);
     const name = parts[0];
     const position = parts.slice(1).join(' ');
-    if (!name || !position) return;
+    if (!name || !position) {
+      skipped.push(`Line ${i + 1}: ${row.trim()}`);
+      return;
+    }
     let username = generateUsername(name);
     const original = username;
     let counter = 1;
@@ -52,15 +57,32 @@ function processInput() {
     processedData.push({ name, position, username, password });
     const tr = document.createElement("tr");
     tr.className = (username !== original) ? "duplicate" : "";
-    tr.innerHTML = `<td>${name}</td><td>${position}</td><td>${username}</td>`;
+    [name, position, username].forEach(text => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    });
     tbody.appendChild(tr);
   });
-  document.getElementById("previewTable").style.display = "table";
-  downloadBtn.disabled = false;
-  printBtn.disabled = false;
+
+  const warning = document.getElementById("skippedWarning");
+  if (skipped.length) {
+    warning.innerHTML = `<strong>${skipped.length} line(s) skipped — no position found.</strong>
+      Separate name and position with a tab or at least two spaces.<pre></pre>`;
+    warning.querySelector("pre").textContent = skipped.join('\n');
+    warning.style.display = "block";
+  } else {
+    warning.style.display = "none";
+  }
+
+  const hasRows = processedData.length > 0;
+  document.getElementById("previewTable").style.display = hasRows ? "table" : "none";
+  downloadBtn.disabled = !hasRows;
+  printBtn.disabled = !hasRows;
 }
 
-function quote(str) { return `"${str}"`; }
+// CSV field: wrap in quotes and double any embedded quotes (RFC 4180)
+function quote(str) { return `"${String(str).replace(/"/g, '""')}"`; }
 
 function formatDateAMPM(date) {
   const d = date.getDate().toString().padStart(2, '0');
@@ -84,8 +106,9 @@ function downloadCSV() {
     "Limit logins to the selected days and time","Daily Start Time","Daily End Time",
     "Device Restriction","Restricted MAC Address"];
   const lines = [header.map(quote).join(',')];
+  const plan = document.getElementById('planSelect').value;
   processedData.forEach(({name,position,username,password}) => {
-    const row = ["yes",username,password,'',"VTG starlink time based 30 GB plan",dateStr,'','', '',"2",position,'admin',dateStr,'off','','00:00:00','00:00:00','off',''];
+    const row = ["yes",username,password,'',plan,dateStr,'','', '',"2",position,'admin',dateStr,'off','','00:00:00','00:00:00','off',''];
     lines.push(row.map(quote).join(','));
   });
   const blob = new Blob([lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
@@ -99,10 +122,14 @@ function buildPrintSheet() {
   processedData.forEach(({position,username,password}) => {
     const slip = document.createElement("div");
     slip.className = "slip";
-    slip.innerHTML = `
-      <div><span class="label">Username:</span> ${username}</div>
-      <div><span class="label">Password:</span> ${password}</div>
-      <div><span class="label">Position:</span> ${position}</div>`;
+    [["Username", username], ["Password", password], ["Position", position]].forEach(([label, value]) => {
+      const line = document.createElement("div");
+      const span = document.createElement("span");
+      span.className = "label";
+      span.textContent = label + ":";
+      line.append(span, " " + value);
+      slip.appendChild(line);
+    });
     sheet.appendChild(slip);
   });
 }
@@ -113,7 +140,19 @@ function printCredentials() {
   window.print();
 }
 
+// Excludes characters easily confused on a printed slip: l I 1 O o 0
+const PASSWORD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
 function makePassword(len) {
-  const cs = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  return Array.from({length:len},()=>cs[Math.floor(Math.random()*cs.length)]).join('');
+  const cs = PASSWORD_CHARS;
+  // Rejection sampling over crypto random bytes to avoid modulo bias
+  const limit = 256 - (256 % cs.length);
+  let out = "";
+  while (out.length < len) {
+    const bytes = crypto.getRandomValues(new Uint8Array(len * 2));
+    for (const b of bytes) {
+      if (b < limit && out.length < len) out += cs[b % cs.length];
+    }
+  }
+  return out;
 }
