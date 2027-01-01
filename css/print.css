@@ -1,0 +1,37 @@
+/* What prints depends on the active tab, so that credentials and usage data
+   can never end up on the same printout. body.tab-usage is set by js/app.js. */
+@media print {
+  /* Account Generator: credential slips */
+  body:not(.tab-usage) > *:not(#printSheet) { display: none !important; }
+  body:not(.tab-usage) > #printSheet {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
+  }
+  .slip {
+    border: 1px dashed #999;
+    padding: 0.5rem 0.7rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    font-family: sans-serif;
+    font-size: 0.85rem;
+  }
+  .slip div { margin: 0.15rem 0; }
+  .slip .label { font-weight: bold; }
+
+  /* Usage Analyser: usage report */
+  body.tab-usage { padding: 0; }
+  body.tab-usage > *:not(#usageReport) { display: none !important; }
+  body.tab-usage > #usageReport { display: block !important; font-size: 0.75rem; }
+  #usageReport * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #usageReport h1 { font-size: 1.3rem; margin: 0 0 0.3rem; }
+  #usageReport h2 { font-size: 1rem; margin: 0.8rem 0 0.3rem; break-after: avoid; }
+  #usageReport .cards { grid-template-columns: repeat(4, 1fr); gap: 0.3rem; }
+  #usageReport .card { padding: 0.35rem 0.5rem; break-inside: avoid; }
+  #usageReport .card .value { font-size: 1rem; }
+  #usageReport .chart { break-inside: avoid; max-width: 100%; }
+  #usageReport th, #usageReport td { padding: 0.2rem 0.35rem; }
+  #usageReport tr { break-inside: avoid; }
+  #usageReport .table-scroll { overflow: visible; }
+  #usageReport .hint, #usageReport .legend, #usageReport .card .name, #usageReport .card .note { font-size: 0.7rem; }
+}

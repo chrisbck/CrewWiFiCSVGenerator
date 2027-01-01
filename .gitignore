@@ -1,0 +1,6 @@
+# Real IG4 session logs
+example logs/
+
+# Files downloaded from the app: account credentials and usage summaries
+crew_accounts_*.csv
+usage_*.csv
